@@ -34,16 +34,15 @@ sealed class Install {
 }
 
 /**
- * Piper Türkçe sesleri (telefonda, internetsiz çalışır). Model APK'nın içinde değildir:
- * seçilen ses bir kez indirilir (yaklaşık 67 MB) ve uygulamanın klasöründe durur; güncellemeler küçük kalır.
+ * Piper Türkçe sesi (telefonda, internetsiz çalışır). Model APK'nın içinde değildir:
+ * uygulama ilk açıldığında bir kez indirilir (yaklaşık 67 MB) ve uygulamanın klasöründe durur; güncellemeler küçük kalır.
  * Motor: sherpa-onnx.
  */
 object Piper {
     private const val TAG = "Yaver"
-    const val PHONE = "telefon" // telefonun kendi sesli okuması
 
-    val voices = listOf(PiperVoice("fahrettin", "Fahrettin", 1f), PiperVoice("fettah", "Fettah", 2f), PiperVoice("dfki", "DFKI", 5f))
-    fun voice(id: String) = voices.firstOrNull { it.id == id }
+    /** Yaver'in sesi. Model inene kadar telefonun kendi sesi konuşur. */
+    val voice = PiperVoice("fahrettin", "Fahrettin", 1f)
 
     /** Seslerin durumu; arayüz izler. Yalnız ana iş parçacığında değişir. */
     val states = mutableStateMapOf<String, Install>()
@@ -54,11 +53,17 @@ object Piper {
     private fun dir(ctx: Context, id: String) = File(ctx.applicationContext.filesDir, "sesler/$id")
     fun installed(ctx: Context, id: String) = File(dir(ctx, id), "tamam").exists()
 
-    fun refresh(ctx: Context) {
-        voices.forEach { v ->
-            val s = states[v.id]
-            if (s !is Install.Downloading && s !is Install.Unpacking) states[v.id] = if (installed(ctx, v.id)) Install.Ready else (s as? Install.Failed ?: Install.Missing)
-        }
+    /** Sesin durumu (arayüz için). */
+    val state get() = states[voice.id] ?: Install.Missing
+
+    /** Ses yüklü değilse indirmeyi başlatır; önceki sürümlerde indirilmiş, artık kullanılmayan sesleri kaldırır. */
+    fun ensure(ctx: Context) {
+        val app = ctx.applicationContext
+        File(app.filesDir, "sesler").listFiles()?.filter { it.name != voice.id && it.name != "${voice.id}.yeni" }?.forEach { it.deleteRecursively() }
+        val s = states[voice.id]
+        if (s is Install.Downloading || s is Install.Unpacking) return
+        if (installed(app, voice.id)) states[voice.id] = Install.Ready
+        else if (s !is Install.Failed) install(app, voice.id) {}
     }
 
     /** Sesi indirir ve açar; bitince [onReady] ana iş parçacığında çağrılır. */
@@ -102,14 +107,6 @@ object Piper {
                 archive.delete()
             }
         }.start()
-    }
-
-    /** İndirilmiş sesi telefondan kaldırır. */
-    @Synchronized
-    fun delete(ctx: Context, id: String) {
-        if (engine?.first == id) { engine?.second?.release(); engine = null }
-        dir(ctx, id).deleteRecursively()
-        states[id] = Install.Missing
     }
 
     /** Arşivdeki dosyanın hedef klasördeki yeri: en üst klasör adı atılır; klasörün dışına çıkan yol reddedilir. */

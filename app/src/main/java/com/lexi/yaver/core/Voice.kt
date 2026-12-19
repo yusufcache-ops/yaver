@@ -33,7 +33,6 @@ class Voice(
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: String? = null
-    private val prefs = Prefs(ctx)
     private val piper = PiperPlayer(ctx, onSpeakLevel) { onSpeakDone() }
 
     companion object {
@@ -65,16 +64,15 @@ class Voice(
         recognizer?.cancel()
     }
 
-    /** Seçili ses Piper ise ve yüklüyse onunla, değilse telefonun sesiyle konuşur. */
+    /** Piper sesi indiyse onunla, inmediyse telefonun sesiyle konuşur. */
     fun speak(text: String) {
-        val chosen = Piper.voice(prefs.voice)
-        if (chosen != null && piper.speak(chosen, text)) return
+        if (piper.speak(Piper.voice, text)) return
         speakWithPhone(text)
     }
 
-    /** Seçili Piper sesinin motorunu önceden yükler (ilk cevap beklemesin). Arka planda çağrılır. */
+    /** Piper motorunu önceden yükler (ilk cevap beklemesin). Arka planda çağrılır. */
     fun warmUp() {
-        Piper.voice(prefs.voice)?.let { Piper.engine(ctx, it.id) }
+        Piper.engine(ctx, Piper.voice.id)
     }
 
     private fun speakWithPhone(text: String) {

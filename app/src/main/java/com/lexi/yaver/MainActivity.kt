@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         entries = History.load(this)
         micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         keyOn = KeyService.enabled(this)
-        Piper.refresh(this)
+        Piper.ensure(this)
     }
 
     /** Sistem ayarlarında erişilebilirlik sayfasını açar: ses tuşuyla açma oradan "Yaver" açılarak verilir. */

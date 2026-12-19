@@ -1,3 +1,3 @@
+- Düzeltme: Piper sesi seçilince uygulama kapanıyordu
+- Yaver'in sesi artık tek: Fahrettin (Piper Türkçe). İlk açılışta bir kez kendiliğinden iner (67 MB), inene kadar telefonun sesi konuşur
 - Ses kısma tuşuna iki kere basınca Yaver açılır (Ayarlar > Çağırma'dan erişilebilirlik izni verilir)
-- Yeni sesler: Piper Türkçe (Fahrettin, Fettah, DFKI). Ayarlar > Ses'ten indirilir, internetsiz çalışır
-- Piper sesinde küre Yaver'in sesiyle atar

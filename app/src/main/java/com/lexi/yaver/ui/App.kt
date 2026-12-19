@@ -150,7 +150,7 @@ private fun SettingsPage(host: AppHost) {
     )
 
     BasicText("SES", style = Y.Label)
-    VoiceRows(prefs)
+    VoiceRow()
 
     BasicText("BAĞLANTI", style = Y.Label)
     var endpoint by rememberSaveable { mutableStateOf(prefs.endpoint) }
@@ -236,40 +236,26 @@ private fun PermissionsPage(host: AppHost) {
     }
 }
 
-/** Ses seçimi: telefonun kendi sesi ya da indirilen Piper Türkçe seslerinden biri. */
+/** Yaver'in sesi (Piper · Fahrettin): durumu gösterir; dokununca örnek okur ya da yarım kalan indirmeyi yeniden dener. */
 @Composable
-private fun VoiceRows(prefs: Prefs) {
+private fun VoiceRow() {
     val ctx = LocalContext.current
-    var chosen by remember { mutableStateOf(prefs.voice) }
     val player = remember { PiperPlayer(ctx.applicationContext, {}, {}) }
     DisposableEffect(Unit) { onDispose { player.stop() } }
-    fun choose(id: String) {
-        prefs.voice = id; chosen = id
-        Piper.voice(id)?.let { player.speak(it, "Merhaba, ben Yaver.") } ?: player.stop()
-    }
-    SettingRow("Telefonun sesi", "Telefonda yüklü Türkçe sesli okuma", if (chosen == Piper.PHONE) "SEÇİLİ" else null, true) { choose(Piper.PHONE) }
-    Piper.voices.forEach { v ->
-        val s = Piper.states[v.id] ?: Install.Missing
-        val sub = when (s) {
-            Install.Missing -> "Piper · indirmek için dokun (67 MB)"
-            is Install.Downloading -> "Piper · indiriliyor %${s.percent}"
-            Install.Unpacking -> "Piper · açılıyor…"
-            Install.Ready -> "Piper · telefonda yüklü"
-            is Install.Failed -> "Piper · indirilemedi: ${s.reason}"
-        }
-        Row(Modifier.fillMaxWidth().bottomLine(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(
-                Modifier.weight(1f).heightIn(min = 60.dp).clickable(role = Role.Button) {
-                    if (s == Install.Ready) choose(v.id) else Piper.install(ctx, v.id) { choose(v.id) }
-                }.padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                BasicText(v.title, style = Y.Body)
-                BasicText(sub, style = Y.Helper)
-            }
-            if (chosen == v.id && s == Install.Ready) BasicText("SEÇİLİ", style = Y.Label.copy(color = Y.GoldDark))
-            else if (s == Install.Ready) BasicText("SİL", Modifier.clickable(role = Role.Button) { Piper.delete(ctx, v.id) }.padding(vertical = 14.dp, horizontal = 4.dp), style = Y.Label)
-        }
+    val s = Piper.state
+    SettingRow(
+        "${Piper.voice.title} · Piper Türkçe",
+        when (s) {
+            Install.Missing -> "İndirmek için dokun (67 MB)"
+            is Install.Downloading -> "İndiriliyor %${s.percent} · o zamana kadar telefonun sesi konuşur"
+            Install.Unpacking -> "Açılıyor…"
+            Install.Ready -> "Telefonda yüklü, internetsiz çalışır · dinlemek için dokun"
+            is Install.Failed -> "İndirilemedi (${s.reason}) · yeniden denemek için dokun"
+        },
+        if (s == Install.Ready) "AÇIK" else null, true,
+    ) {
+        if (s == Install.Ready) player.speak(Piper.voice, "Merhaba, ben Yaver.")
+        else if (s == Install.Missing || s is Install.Failed) Piper.install(ctx, Piper.voice.id) {}
     }
 }
 
