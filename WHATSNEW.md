@@ -1,3 +1,4 @@
-- Düzeltme: Piper sesi seçilince uygulama kapanıyordu
-- Yaver'in sesi artık tek: Fahrettin (Piper Türkçe). İlk açılışta bir kez kendiliğinden iner (67 MB), inene kadar telefonun sesi konuşur
-- Ses kısma tuşuna iki kere basınca Yaver açılır (Ayarlar > Çağırma'dan erişilebilirlik izni verilir)
+- Yeni: "Ahmet'i ara", "Ayşe'ye yoldayım yaz", "YouTube'u aç" artık çalışıyor (arama, SMS, WhatsApp, uygulama açma)
+- Arama ve mesajdan önce onay kartı çıkar; "evet" ya da "vazgeç" diyebilirsin. Aynı isimde birden çok kişi varsa hangisi olduğunu sorar
+- Ayarlar > Mesajlar: uygulama söylenmezse WhatsApp mı SMS mi kullanılacağı
+- Ses: cümle aralarındaki takılma giderildi, cevaplar okunmaya daha uygun yazılıyor

@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import androidx.compose.runtime.mutableStateMapOf
 import com.k2fsa.sherpa.onnx.OfflineTts
@@ -18,6 +19,7 @@ import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.LinkedBlockingQueue
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -195,16 +197,31 @@ class PiperPlayer(private val ctx: Context, private val onLevel: (Float) -> Unit
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(maxOf(minBuf, frame * 4 * 4))
+            .setBufferSizeInBytes(maxOf(minBuf, frame * 4 * 6)) // 300 ms: kısa gecikmelerde ses kesilmesin
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         var written = 0L
+        // Cümleler ayrı bir iş parçacığında önden üretilir; çalma sırasında sıradaki cümle hazır bekler
+        val ready = LinkedBlockingQueue<FloatArray>()
+        val end = FloatArray(0)
+        val maker = Thread {
+            try {
+                for (sentence in Piper.sentences(text)) {
+                    if (mine != turn) break
+                    ready.put(tts.generate(sentence, 0, 1f).samples)
+                }
+            } catch (e: Throwable) {
+                Log.e("Yaver", "Piper üretemedi", e)
+            } finally {
+                ready.put(end)
+            }
+        }.also { it.start() }
         try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
             track.play()
-            // Cümle cümle üretilir: ilk cümle hemen çalmaya başlar, kesilince kalan cümleler üretilmez
-            for (sentence in Piper.sentences(text)) {
-                if (mine != turn) break
-                val samples = tts.generate(sentence, 0, 1f).samples
+            while (mine == turn) {
+                val samples = ready.take()
+                if (samples === end) break
                 var i = 0
                 while (i < samples.size && mine == turn) {
                     val n = min(frame, samples.size - i)
@@ -225,6 +242,7 @@ class PiperPlayer(private val ctx: Context, private val onLevel: (Float) -> Unit
             }
         } finally {
             track.release()
+            maker.join() // motor aynı anda iki işte kullanılmasın
         }
     }
 }

@@ -28,10 +28,10 @@ class MainActivity : ComponentActivity() {
 
     private var entries by mutableStateOf(emptyList<Entry>())
     private var keyOn by mutableStateOf(false)
-    private var micGranted by mutableStateOf(false)
+    private var granted by mutableStateOf(emptyMap<String, Boolean>())
     private var startTab by mutableIntStateOf(0)
 
-    private val micRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
+    private val permRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,8 +43,8 @@ class MainActivity : ComponentActivity() {
                 AppHost(
                     openPanel = { startActivity(Intent(this, PanelActivity::class.java)) },
                     openKeySettings = ::openKeySettings,
-                    requestMic = ::requestMic,
-                    keyOn = keyOn, micGranted = micGranted, entries = entries,
+                    request = ::request,
+                    keyOn = keyOn, granted = granted, entries = entries,
                 ),
                 startTab,
             )
@@ -63,7 +63,8 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         entries = History.load(this)
-        micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        granted = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)
+            .associateWith { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         keyOn = KeyService.enabled(this)
         Piper.ensure(this)
     }
@@ -74,15 +75,15 @@ class MainActivity : ComponentActivity() {
         for (i in tries) if (runCatching { startActivity(i) }.isSuccess) return
     }
 
-    /** İzin sorulabiliyorsa sorar; kalıcı olarak reddedildiyse uygulama ayarlarını açar. */
-    private fun requestMic() {
-        if (micGranted || shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) || !askedBefore()) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("mic_asked", true).apply()
-            if (micGranted) openAppSettings() else micRequest.launch(Manifest.permission.RECORD_AUDIO)
-        } else openAppSettings()
+    /** İzin sorulabiliyorsa sorar; verilmişse ya da kalıcı olarak reddedildiyse uygulama ayarlarını açar. */
+    private fun request(permission: String) {
+        val has = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        val sp = getPreferences(MODE_PRIVATE)
+        val asked = sp.getBoolean("asked_$permission", false)
+        if (has || (asked && !shouldShowRequestPermissionRationale(permission))) { openAppSettings(); return }
+        sp.edit().putBoolean("asked_$permission", true).apply()
+        permRequest.launch(permission)
     }
-
-    private fun askedBefore() = getPreferences(MODE_PRIVATE).getBoolean("mic_asked", false)
 
     private fun openAppSettings() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

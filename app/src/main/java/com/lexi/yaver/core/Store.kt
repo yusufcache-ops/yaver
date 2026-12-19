@@ -18,6 +18,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("key", "") ?: ""
         set(v) = sp.edit().putString("key", v.trim()).apply()
 
+    /** Uygulama söylenmezse mesajın gideceği yol. */
+    var channel: Channel
+        get() = if (sp.getString("channel", "whatsapp") == "sms") Channel.SMS else Channel.WHATSAPP
+        set(v) = sp.edit().putString("channel", if (v == Channel.SMS) "sms" else "whatsapp").apply()
+
     val ready get() = endpoint.isNotBlank() && key.isNotBlank()
 }
 

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Yalnız tuş olaylarını dinler; ekran içeriğini okumaz -->
+<!-- Tuş olaylarını dinler; ekran içeriğine yalnız WhatsApp'ta, Gönder düğmesini bulmak için bakar -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagRequestFilterKeyEvents"
+    android:accessibilityFlags="flagRequestFilterKeyEvents|flagReportViewIds"
     android:canRequestFilterKeyEvents="true"
-    android:canRetrieveWindowContent="false"
+    android:canRetrieveWindowContent="true"
     android:description="@string/tus_aciklama"
-    android:notificationTimeout="100" />
+    android:notificationTimeout="100"
+    android:packageNames="com.whatsapp" />

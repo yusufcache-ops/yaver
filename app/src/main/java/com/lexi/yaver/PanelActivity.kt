@@ -24,6 +24,10 @@ class PanelActivity : ComponentActivity() {
         if (granted) assistant.listen()
     }
 
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        assistant.permissionResult(granted)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bar = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -40,6 +44,7 @@ class PanelActivity : ComponentActivity() {
                         finish()
                     },
                     requestMic = { micRequest.launch(android.Manifest.permission.RECORD_AUDIO) },
+                    requestPermission = { permissionRequest.launch(it) },
                     openWifi = { runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } },
                 ),
             )

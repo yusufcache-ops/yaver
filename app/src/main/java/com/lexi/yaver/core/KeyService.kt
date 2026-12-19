@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import com.lexi.yaver.PanelActivity
 
 /** İki basışın "çift basış" sayılması için aradaki en uzun süre. */
@@ -25,6 +26,7 @@ class DoublePress(private val windowMs: Long = 450) {
 
 /**
  * Ses kısma tuşuna iki kere hızlıca basınca paneli açar (erişilebilirlik servisi olarak tuş olaylarını görür).
+ * Ayrıca Yaver bir WhatsApp mesajı hazırladığında WhatsApp'taki Gönder düğmesine basar.
  * İlk basış sesi her zamanki gibi kısar; çift basış anlaşılınca ses eski düzeyine geri alınır.
  */
 class KeyService : AccessibilityService() {
@@ -35,6 +37,11 @@ class KeyService : AccessibilityService() {
     private val streams = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_VOICE_CALL)
 
     companion object {
+        @Volatile private var sendUntil = 0L
+
+        /** Yaver az önce WhatsApp'ı mesaj yazılı açtı: 12 saniye içinde Gönder düğmesi görünürse basılır. */
+        fun armSend() { sendUntil = android.os.SystemClock.uptimeMillis() + 12_000 }
+
         /** Servis sistem ayarlarında açık mı. */
         fun enabled(ctx: Context): Boolean =
             Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
@@ -65,6 +72,16 @@ class KeyService : AccessibilityService() {
         return true
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    /** Yalnız WhatsApp'tan olay gelir (bkz. tus_servisi.xml). Yaver mesajı hazırladıysa Gönder'e basar. */
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (android.os.SystemClock.uptimeMillis() > sendUntil || event?.packageName != Phone.WHATSAPP) return
+        val root = rootInActiveWindow ?: return
+        val send = root.findAccessibilityNodeInfosByViewId("${Phone.WHATSAPP}:id/send").firstOrNull { it.isEnabled && it.isVisibleToUser }
+            ?: listOf("Gönder", "Send").flatMap { root.findAccessibilityNodeInfosByText(it) }
+                .firstOrNull { it.isClickable && it.isEnabled && it.isVisibleToUser && it.contentDescription?.toString() in setOf("Gönder", "Send") }
+            ?: return
+        sendUntil = 0L
+        send.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
     override fun onInterrupt() {}
 }

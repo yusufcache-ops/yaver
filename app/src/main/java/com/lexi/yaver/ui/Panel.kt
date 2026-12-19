@@ -52,6 +52,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lexi.yaver.core.Assistant
+import com.lexi.yaver.core.Card
+import com.lexi.yaver.core.Phone
 import com.lexi.yaver.core.Notice
 import com.lexi.yaver.core.OrbState
 
@@ -60,11 +62,12 @@ class PanelActions(
     val close: () -> Unit,
     val openSettings: () -> Unit,
     val requestMic: () -> Unit,
+    val requestPermission: (String) -> Unit,
     val openWifi: () -> Unit,
 )
 
-/** Şu an gerçekten çalışan örnek sorular (telefon işleri bağlandıkça değişecek). */
-private val Suggestions = listOf("Bugün günlerden ne?", "Kendini tanıt", "Bir bilmece sor")
+/** Şu an gerçekten çalışan örnek istekler (telefon işleri bağlandıkça değişecek). */
+private val Suggestions = listOf("Annemi ara", "WhatsApp'ı aç", "Bugün günlerden ne?")
 
 /**
  * Asistan paneli (Claude Design · Panel): ekranın altında açılır, üstünde arkadaki uygulama görünür.
@@ -81,10 +84,11 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
     LaunchedEffect(Unit) { slide.animateTo(1f, tween(360, easing = Y.Ease)) }
     LaunchedEffect(Unit) { orbIn.animateTo(1f, tween(360, delayMillis = 120, easing = Y.Ease)) }
 
-    val card = a.notice != null && a.notice != Notice.NOT_UNDERSTOOD
+    val card = a.card != null || (a.notice != null && a.notice != Notice.NOT_UNDERSTOOD)
     val tall = a.turns.size > 2 || (card && a.turns.isNotEmpty())
+    val max = if (a.card is Card.Choose) 640 else 540
     val screen = LocalConfiguration.current.screenHeightDp
-    val height by animateDpAsState((if (tall) 540 else 440).coerceAtMost(screen - 80).dp, tween(320, easing = Y.Ease), label = "panel")
+    val height by animateDpAsState((if (tall) max else 440).coerceAtMost(screen - 80).dp, tween(320, easing = Y.Ease), label = "panel")
     val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
     Box(Modifier.fillMaxSize().background(Y.Bg.copy(alpha = 0.4f * slide.value)).quietClick("Kapat", actions.close).imePadding()) {
@@ -113,12 +117,12 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
 
             // Sohbet: alta yaslı, yeni balon gelince en alta kayar
             val scroll = rememberScrollState()
-            LaunchedEffect(a.turns.size, a.partial, a.notice, a.state) { scroll.animateScrollTo(scroll.maxValue) }
+            LaunchedEffect(a.turns.size, a.partial, a.notice, a.state, a.card) { scroll.animateScrollTo(scroll.maxValue) }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
             ) {
-                val empty = a.turns.isEmpty() && a.partial.isEmpty() && a.notice == null && a.state == OrbState.IDLE
+                val empty = a.turns.isEmpty() && a.partial.isEmpty() && a.notice == null && a.card == null && a.state == OrbState.IDLE
                 if (empty && typing) Bubble("Buyur, yazabilirsin.", mine = false)
                 if (empty && !typing) {
                     BasicText("Konuşmak için mikrofona dokun. Açmak için ses kısma tuşuna iki kere bas.", style = Y.Body.copy(color = Y.Ink2))
@@ -132,6 +136,19 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
                 }
                 if (a.partial.isNotEmpty()) Bubble(a.partial, mine = true, alpha = 0.7f)
                 if (a.state == OrbState.THINKING) Bubble("Bakıyorum…", mine = false)
+                when (val c = a.card) {
+                    is Card.Confirm -> {
+                        val first = c.contact.name.substringBefore(' ')
+                        if (c.text == null) ConfirmCard("ONAY · ARAMA", "${Phone.accusative(first)} arıyorum", c.contact.name, c.contact.kind, null, "Ara", a::cancel, a::confirm)
+                        else ConfirmCard("ONAY · ${c.channel?.title.orEmpty().uppercase()}", "${Phone.dative(first)} şunu gönderiyorum", c.contact.name, c.channel?.title.orEmpty(), c.text, "Gönder", a::cancel, a::confirm)
+                    }
+                    is Card.Choose -> ChooseCard("Hangi ${c.query}?", c.options.map { o -> Triple(o.name, o.kind) { a.choose(o) } }, a::cancel)
+                    is Card.Permission -> NoticeCard(
+                        Icons.Alert, "İZİN GEREKLİ", c.title, c.body, false,
+                        "Şimdi değil", a::cancel, "İzin ver", { actions.requestPermission(c.permission) },
+                    )
+                    null -> {}
+                }
                 when (a.notice) {
                     Notice.NOT_UNDERSTOOD -> Bubble("Bunu anlayamadım. Bir daha söyler misin?", mine = false)
                     Notice.NO_INTERNET -> NoticeCard(

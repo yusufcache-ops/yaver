@@ -1,5 +1,6 @@
 package com.lexi.yaver.ui
 
+import android.Manifest
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.lexi.yaver.BuildConfig
 import com.lexi.yaver.core.Brain
 import com.lexi.yaver.core.BrainException
+import com.lexi.yaver.core.Channel
 import com.lexi.yaver.core.Entry
 import com.lexi.yaver.core.History
 import com.lexi.yaver.core.Install
@@ -66,9 +69,9 @@ import java.util.Locale
 class AppHost(
     val openPanel: () -> Unit,
     val openKeySettings: () -> Unit,
-    val requestMic: () -> Unit,
+    val request: (String) -> Unit,
     val keyOn: Boolean,
-    val micGranted: Boolean,
+    val granted: Map<String, Boolean>,
     val entries: List<Entry>,
 )
 
@@ -152,6 +155,13 @@ private fun SettingsPage(host: AppHost) {
     BasicText("SES", style = Y.Label)
     VoiceRow()
 
+    BasicText("MESAJLAR", style = Y.Label)
+    var channel by remember { mutableStateOf(prefs.channel) }
+    SettingRow("Varsayılan mesaj uygulaması", "Uygulama söylenmezse kullanılır · değiştirmek için dokun", channel.title.uppercase(), true) {
+        channel = if (channel == Channel.SMS) Channel.WHATSAPP else Channel.SMS
+        prefs.channel = channel
+    }
+
     BasicText("BAĞLANTI", style = Y.Label)
     var endpoint by rememberSaveable { mutableStateOf(prefs.endpoint) }
     var key by rememberSaveable { mutableStateOf(prefs.key) }
@@ -165,7 +175,7 @@ private fun SettingsPage(host: AppHost) {
             val e = prefs.endpoint; val k = prefs.key
             Thread {
                 val r = runCatching { Brain.ask(e, k, listOf(Turn("user", "Merhaba"))) }
-                val msg = r.fold({ "Bağlantı çalışıyor. Yaver: $it" }) { err ->
+                val msg = r.fold({ "Bağlantı çalışıyor. Yaver: ${it.text}" }) { err ->
                     when ((err as? BrainException)?.fail) {
                         BrainException.Fail.INTERNET -> "İnternete ulaşılamadı."
                         BrainException.Fail.SETUP -> "Adres ya da parola eksik veya adres yanlış."
@@ -207,32 +217,37 @@ private fun SettingsPage(host: AppHost) {
 
 @Composable
 private fun PermissionsPage(host: AppHost) {
-    // Şimdilik iki izin var; arama, mesaj, fotoğraf adımlarıyla diğerleri eklenecek
-    val open = (if (host.micGranted) 1 else 0) + (if (host.keyOn) 1 else 0)
+    val rows = listOf(
+        Triple(Manifest.permission.RECORD_AUDIO, Icons.Mic, "Mikrofon" to "Seni duymak için"),
+        Triple(Manifest.permission.READ_CONTACTS, Icons.People, "Rehber" to "Kişileri adıyla bulmak için"),
+        Triple(Manifest.permission.CALL_PHONE, Icons.Phone, "Arama" to "Senin yerine aramak için"),
+        Triple(Manifest.permission.SEND_SMS, Icons.Chat, "SMS" to "Mesaj göndermek için"),
+    )
+    val on = rows.map { host.granted[it.first] == true } + host.keyOn
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BasicText("$open / 2", style = Y.Big)
+            BasicText("${on.count { it }} / ${on.size}", style = Y.Big)
             BasicText("izin açık", Modifier.padding(bottom = 6.dp), style = Y.Body.copy(color = Y.Ink2))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(2) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < open) Y.GoldLine else Y.LineDark)) }
+            on.sortedByDescending { it }.forEach { ok -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (ok) Y.GoldLine else Y.LineDark)) }
         }
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).bottomLine().clickable(role = Role.Button, onClick = host.requestMic), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        IconBox(Icons.Mic, Y.GoldDark, 40)
-        Column(Modifier.weight(1f)) {
-            BasicText("Mikrofon", style = Y.Body)
-            BasicText("Seni duymak için", style = Y.Helper)
-        }
-        BasicText(if (host.micGranted) "AÇIK" else "KAPALI", style = Y.Label.copy(color = if (host.micGranted) Y.GoldDark else Y.Ink2))
+    Column {
+        rows.forEach { (permission, icon, text) -> PermissionRow(icon, text.first, text.second, host.granted[permission] == true) { host.request(permission) } }
+        PermissionRow(Icons.Alert, "Erişilebilirlik", "Ses tuşuyla açmak ve WhatsApp'ta Gönder'e basmak için", host.keyOn, host.openKeySettings)
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).bottomLine().clickable(role = Role.Button, onClick = host.openKeySettings), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        IconBox(Icons.Alert, Y.GoldDark, 40)
+}
+
+@Composable
+private fun PermissionRow(icon: ImageVector, title: String, sub: String, on: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).bottomLine().clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        IconBox(icon, Y.GoldDark, 40)
         Column(Modifier.weight(1f)) {
-            BasicText("Erişilebilirlik", style = Y.Body)
-            BasicText("Ses tuşuyla açmak için", style = Y.Helper)
+            BasicText(title, style = Y.Body)
+            BasicText(sub, style = Y.Helper)
         }
-        BasicText(if (host.keyOn) "AÇIK" else "KAPALI", style = Y.Label.copy(color = if (host.keyOn) Y.GoldDark else Y.Ink2))
+        BasicText(if (on) "AÇIK" else "KAPALI", style = Y.Label.copy(color = if (on) Y.GoldDark else Y.Ink2))
     }
 }
 
