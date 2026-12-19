@@ -9,7 +9,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import com.lexi.yaver.core.Assistant
-import com.lexi.yaver.core.Piper
 import com.lexi.yaver.ui.PanelActions
 import com.lexi.yaver.ui.PanelScreen
 
@@ -32,7 +31,6 @@ class PanelActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bar = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bar, bar)
-        Piper.ensure(this)
         assistant = Assistant(this)
         setContent {
             PanelScreen(

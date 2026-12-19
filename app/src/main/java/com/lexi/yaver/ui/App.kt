@@ -3,6 +3,7 @@ package com.lexi.yaver.ui
 import android.Manifest
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,9 +18,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -37,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -53,12 +58,10 @@ import com.lexi.yaver.core.BrainException
 import com.lexi.yaver.core.Channel
 import com.lexi.yaver.core.Entry
 import com.lexi.yaver.core.History
-import com.lexi.yaver.core.Install
-import com.lexi.yaver.core.Piper
-import com.lexi.yaver.core.PiperPlayer
 import com.lexi.yaver.core.OrbState
 import com.lexi.yaver.core.Prefs
 import com.lexi.yaver.core.Turn
+import com.lexi.yaver.core.Voice
 import com.lexi.yaver.update.UpdateState
 import com.lexi.yaver.update.Updater
 import java.text.SimpleDateFormat
@@ -153,7 +156,7 @@ private fun SettingsPage(host: AppHost) {
     )
 
     BasicText("SES", style = Y.Label)
-    VoiceRow()
+    VoiceRow(prefs)
 
     BasicText("MESAJLAR", style = Y.Label)
     var channel by remember { mutableStateOf(prefs.channel) }
@@ -251,27 +254,53 @@ private fun PermissionRow(icon: ImageVector, title: String, sub: String, on: Boo
     }
 }
 
-/** Yaver'in sesi (Piper · Fahrettin): durumu gösterir; dokununca örnek okur ya da yarım kalan indirmeyi yeniden dener. */
+/** Yaver'in sesi: telefondaki Türkçe sesler arasında ileri geri gezilir; her seçimde örnek okunur. */
 @Composable
-private fun VoiceRow() {
+private fun VoiceRow(prefs: Prefs) {
     val ctx = LocalContext.current
-    val player = remember { PiperPlayer(ctx.applicationContext, {}, {}) }
-    DisposableEffect(Unit) { onDispose { player.stop() } }
-    val s = Piper.state
-    SettingRow(
-        "${Piper.voice.title} · Piper Türkçe",
-        when (s) {
-            Install.Missing -> "İndirmek için dokun (67 MB)"
-            is Install.Downloading -> "İndiriliyor %${s.percent} · o zamana kadar telefonun sesi konuşur"
-            Install.Unpacking -> "Açılıyor…"
-            Install.Ready -> "Telefonda yüklü, internetsiz çalışır · dinlemek için dokun"
-            is Install.Failed -> "İndirilemedi (${s.reason}) · yeniden denemek için dokun"
-        },
-        if (s == Install.Ready) "AÇIK" else null, true,
-    ) {
-        if (s == Install.Ready) player.speak(Piper.voice, "Merhaba, ben Yaver.")
-        else if (s == Install.Missing || s is Install.Failed) Piper.install(ctx, Piper.voice.id) {}
+    var names by remember { mutableStateOf(emptyList<String>()) }
+    var index by remember { mutableStateOf(-1) }
+    val holder = remember { arrayOfNulls<TextToSpeech>(1) }
+    DisposableEffect(Unit) {
+        val main = Handler(Looper.getMainLooper())
+        holder[0] = TextToSpeech(ctx.applicationContext) { status ->
+            main.post {
+                val tts = holder[0]
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    names = Voice.turkishVoices(tts).map { it.name }
+                    index = Voice.chosenIndex(names, prefs.ttsVoice)
+                }
+            }
+        }
+        onDispose { holder[0]?.shutdown(); holder[0] = null }
     }
+    fun step(by: Int) {
+        val tts = holder[0] ?: return
+        if (names.isEmpty()) return
+        index = (index + by + names.size) % names.size
+        prefs.ttsVoice = names[index]
+        Voice.applyVoice(tts, names[index])
+        tts.speak("Merhaba, ben Yaver.", TextToSpeech.QUEUE_FLUSH, null, "ornek")
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).bottomLine().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).clickable(role = Role.Button) { step(0) }) {
+            BasicText(if (index >= 0) "Ses ${index + 1} / ${names.size}" else "Yaver'in sesi", style = Y.Body)
+            BasicText(if (index >= 0) "${names[index]} · dinlemek için dokun" else "Telefonda Türkçe ses bulunamadı", style = Y.Helper, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (names.size > 1) {
+            StepButton("Önceki ses", back = true) { step(-1) }
+            StepButton("Sonraki ses", back = false) { step(1) }
+        }
+    }
+}
+
+/** Küçük yuvarlak ileri/geri düğmesi (44 dp). */
+@Composable
+private fun StepButton(label: String, back: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(Y.Card).border(1.dp, Y.LineDark, CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Chevron, label, Modifier.size(20.dp).graphicsLayer { rotationZ = if (back) 180f else 0f }, tint = Y.Ink) }
 }
 
 /** Ayar satırı: başlık, alt yazı, sağda isteğe bağlı durum etiketi. */

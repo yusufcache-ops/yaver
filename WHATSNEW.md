@@ -1,4 +1,3 @@
-- Yeni: "Ahmet'i ara", "Ayşe'ye yoldayım yaz", "YouTube'u aç" artık çalışıyor (arama, SMS, WhatsApp, uygulama açma)
-- Arama ve mesajdan önce onay kartı çıkar; "evet" ya da "vazgeç" diyebilirsin. Aynı isimde birden çok kişi varsa hangisi olduğunu sorar
-- Ayarlar > Mesajlar: uygulama söylenmezse WhatsApp mı SMS mi kullanılacağı
-- Ses: cümle aralarındaki takılma giderildi, cevaplar okunmaya daha uygun yazılıyor
+- Ses: Piper kaldırıldı. Yaver artık Bara'daki gibi telefonun kendi Türkçe sesiyle konuşur; Ayarlar > Ses'ten oklarla ses değiştirilir
+- Uygulama küçüldü (23 MB → 2 MB), indirilen ses dosyaları telefondan silinir
+- Arama, SMS, WhatsApp ve uygulama açma önceki sürümdeki gibi çalışır

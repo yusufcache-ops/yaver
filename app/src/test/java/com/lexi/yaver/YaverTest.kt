@@ -6,7 +6,6 @@ import com.lexi.yaver.core.Channel
 import com.lexi.yaver.core.Contact
 import com.lexi.yaver.core.Phone
 import com.lexi.yaver.core.DoublePress
-import com.lexi.yaver.core.Piper
 import com.lexi.yaver.core.Entry
 import com.lexi.yaver.core.History
 import com.lexi.yaver.core.ListenFail
@@ -14,18 +13,11 @@ import com.lexi.yaver.core.Turn
 import com.lexi.yaver.core.Voice
 import com.lexi.yaver.update.Updater
 import org.json.JSONObject
-import org.apache.commons.compress.archivers.tar.TarArchiveEntry
-import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
-import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.file.Files
 import java.util.Calendar
 
 class YaverTest {
@@ -89,42 +81,6 @@ class YaverTest {
         d.reset(); assertFalse(d.press(2500))
     }
 
-    @Test fun `arşiv yolları en üst klasör atılarak hedefin içinde kalır`() {
-        val target = File("/tmp/hedef")
-        assertEquals(File(target, "tokens.txt"), Piper.childOf(target, "vits-piper-tr_TR-x-medium/tokens.txt"))
-        assertEquals(File(target, "espeak-ng-data/lang/tr"), Piper.childOf(target, "./x/espeak-ng-data/lang/tr".removePrefix("./")))
-        assertNull(Piper.childOf(target, "vits-piper-tr_TR-x-medium/"))
-        assertNull(Piper.childOf(target, "x/../../etc/passwd"))
-    }
-
-    @Test fun `gerçek tar bz2 arşivi açılır`() {
-        val dir = Files.createTempDirectory("yaver").toFile()
-        val bytes = ByteArrayOutputStream()
-        TarArchiveOutputStream(BZip2CompressorOutputStream(bytes)).use { tar ->
-            for ((name, text) in listOf("model/tokens.txt" to "a 1", "model/espeak-ng-data/tr_dict" to "sözlük")) {
-                val data = text.toByteArray()
-                tar.putArchiveEntry(TarArchiveEntry(name).apply { size = data.size.toLong() })
-                tar.write(data); tar.closeArchiveEntry()
-            }
-        }
-        Piper.unpack(ByteArrayInputStream(bytes.toByteArray()), dir)
-        assertEquals("a 1", File(dir, "tokens.txt").readText())
-        assertEquals("sözlük", File(dir, "espeak-ng-data/tr_dict").readText())
-        dir.deleteRecursively()
-    }
-
-    @Test fun `ses yüksekliği 0 ile 1 arasında`() {
-        assertEquals(0f, Piper.level(FloatArray(100), 0, 100), 0.001f)
-        assertEquals(0.4f, Piper.level(FloatArray(100) { 0.1f }, 0, 100), 0.001f)
-        assertEquals(1f, Piper.level(FloatArray(100) { 0.9f }, 10, 50), 0.001f)
-    }
-
-    @Test fun `metin cümlelere bölünür`() {
-        assertEquals(listOf("Merhaba.", "Saat kaç?", "Üç buçuk!"), Piper.sentences("Merhaba. Saat kaç?  Üç buçuk!"))
-        assertEquals(listOf("Saat 3.5 gibi gel."), Piper.sentences("Saat 3.5 gibi gel."))
-        assertEquals(emptyList<String>(), Piper.sentences("   "))
-    }
-
     private val book = listOf(
         Contact("Ahmet Yılmaz", "0532 111 22 33", "Cep telefonu"), Contact("Ahmet Yılmaz", "0342 111 22 33", "Ev"),
         Contact("Ahmet Kaya", "0533 000 00 00", "İş"), Contact("Ayşe Öztürk", "+90 505 123 45 67", "Cep telefonu"), Contact("Annem", "05051112233", "Cep telefonu"),
@@ -184,5 +140,14 @@ class YaverTest {
         assertEquals(3, m.length())
         assertEquals("Onaylıyor musun?\nArıyorum.", m.getJSONObject(1).getString("content"))
         assertEquals(listOf("ara", "mesaj_gonder", "uygulama_ac"), (0 until 3).map { body.getJSONArray("tools").getJSONObject(it).getString("name") })
+    }
+
+    @Test fun `seçili ses kayıtlı addır, yoksa on birinci ses, o da yoksa ilki`() {
+        val twelve = (1..12).map { "tr-ses-%02d".format(it) }
+        assertEquals(4, Voice.chosenIndex(twelve, "tr-ses-05"))
+        assertEquals(10, Voice.chosenIndex(twelve, ""))
+        assertEquals(10, Voice.chosenIndex(twelve, "silinmiş-ses"))
+        assertEquals(0, Voice.chosenIndex(twelve.take(3), ""))
+        assertEquals(-1, Voice.chosenIndex(emptyList(), ""))
     }
 }

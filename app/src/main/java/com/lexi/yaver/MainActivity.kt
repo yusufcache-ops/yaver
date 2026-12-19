@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import com.lexi.yaver.core.Entry
 import com.lexi.yaver.core.History
 import com.lexi.yaver.core.KeyService
-import com.lexi.yaver.core.Piper
 import com.lexi.yaver.ui.AppHost
 import com.lexi.yaver.ui.AppScreen
 
@@ -66,7 +65,8 @@ class MainActivity : ComponentActivity() {
         granted = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)
             .associateWith { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         keyOn = KeyService.enabled(this)
-        Piper.ensure(this)
+        // Önceki sürümlerde indirilen Piper ses dosyaları artık kullanılmıyor
+        Thread { java.io.File(filesDir, "sesler").deleteRecursively() }.start()
     }
 
     /** Sistem ayarlarında erişilebilirlik sayfasını açar: ses tuşuyla açma oradan "Yaver" açılarak verilir. */

@@ -19,8 +19,6 @@ android {
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
-        // Yalnız 64 bit ARM (S26 Ultra): diğer işlemci türlerinin yerel kütüphaneleri APK'ya girmez
-        ndk { abiFilters += "arm64-v8a" }
     }
 
     // Güncellemenin üzerine kurulabilmesi için her sürüm aynı anahtarla imzalanmalı.
@@ -56,10 +54,6 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isReturnDefaultValues = true }
-    packaging {
-        // sherpa-onnx'in C ve C++ arayüzleri kullanılmıyor (yalnız JNI gerekir)
-        jniLibs.excludes += setOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
-    }
 }
 
 dependencies {
@@ -68,8 +62,6 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("com.github.k2-fsa:sherpa-onnx:v1.12.23")      // Piper Türkçe sesleri (telefonda sesli okuma)
-    implementation("org.apache.commons:commons-compress:1.27.1")  // indirilen ses arşivini (.tar.bz2) açmak
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // birim testlerinde gerçek JSON ayrıştırma
 }

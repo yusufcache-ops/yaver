@@ -12,4 +12,4 @@ Uygulama Anthropic'e doğrudan gitmez; `supabase/functions/yaver/index.ts` için
 
 ## Ses
 
-Cevaplar Piper Türkçe sesiyle (Fahrettin, sherpa-onnx) okunur. Model APK'da değildir; uygulama ilk açıldığında bir kez indirilir (yaklaşık 67 MB), inene kadar telefonun kendi sesi konuşur.
+Cevaplar telefonun kendi sesli okumasıyla okunur; Ayarlar > Ses'ten telefonda yüklü Türkçe seslerden biri seçilir.

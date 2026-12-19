@@ -33,11 +33,32 @@ class Voice(
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: String? = null
-    private val piper = PiperPlayer(ctx, onSpeakLevel) { onSpeakDone() }
+    private val prefs = Prefs(ctx)
 
     companion object {
         /** Mikrofon ses seviyesi (dB, kabaca -2..10) → 0..1. */
         fun level(rmsDb: Float) = ((rmsDb + 2f) / 12f).coerceIn(0f, 1f)
+
+        /** Telefonun sesli okumasındaki kullanılabilir Türkçe sesler, ada göre sıralı ("Ses 1", "Ses 2" … bu sıradır). */
+        fun turkishVoices(tts: TextToSpeech): List<android.speech.tts.Voice> = runCatching {
+            tts.voices.orEmpty()
+                .filter { it.locale.language == "tr" && it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true }
+                .sortedBy { it.name }
+        }.getOrDefault(emptyList())
+
+        /** Seçili sesin sırası: kayıtlı ad listede varsa o; yoksa Bara'daki gibi 11. ses, o da yoksa ilki. */
+        fun chosenIndex(names: List<String>, saved: String): Int {
+            if (names.isEmpty()) return -1
+            val i = names.indexOf(saved)
+            return if (i >= 0) i else if (names.size >= 11) 10 else 0
+        }
+
+        /** Seçili Türkçe sesi motora uygular. */
+        fun applyVoice(tts: TextToSpeech, saved: String) {
+            tts.language = Locale("tr", "TR")
+            val all = turkishVoices(tts)
+            all.getOrNull(chosenIndex(all.map { it.name }, saved))?.let { tts.voice = it }
+        }
 
         fun failOf(error: Int) = when (error) {
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> ListenFail.NOTHING_HEARD
@@ -64,15 +85,10 @@ class Voice(
         recognizer?.cancel()
     }
 
-    /** Piper sesi indiyse onunla, inmediyse telefonun sesiyle konuşur. */
+    /** Telefonun sesli okumasıyla, Ayarlar'da seçilen Türkçe sesle konuşur. */
     fun speak(text: String) {
-        if (piper.speak(Piper.voice, text)) return
+        onSpeakLevel(-1f) // telefonun sesi genlik vermez: küre kendi atımıyla oynar
         speakWithPhone(text)
-    }
-
-    /** Piper motorunu önceden yükler (ilk cevap beklemesin). Arka planda çağrılır. */
-    fun warmUp() {
-        Piper.engine(ctx, Piper.voice.id)
     }
 
     private fun speakWithPhone(text: String) {
@@ -83,7 +99,7 @@ class Voice(
                 main.post {
                     ttsReady = status == TextToSpeech.SUCCESS
                     if (ttsReady) {
-                        tts?.language = Locale("tr", "TR")
+                        tts?.let { applyVoice(it, prefs.ttsVoice) }
                         tts?.setOnUtteranceProgressListener(progress)
                     }
                     pendingSpeech?.let { pendingSpeech = null; speakWithPhone(it) }
@@ -96,12 +112,10 @@ class Voice(
 
     fun stopSpeaking() {
         pendingSpeech = null
-        piper.stop()
         tts?.stop()
     }
 
     fun release() {
-        piper.stop()
         recognizer?.destroy(); recognizer = null
         tts?.shutdown(); tts = null; ttsReady = false
     }

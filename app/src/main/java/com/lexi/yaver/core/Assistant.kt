@@ -73,8 +73,6 @@ class Assistant(ctx: Context) {
         },
     )
 
-    init { Thread { voice.warmUp() }.start() }
-
     private fun granted(permission: String) = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     val micGranted get() = granted(Manifest.permission.RECORD_AUDIO)
 

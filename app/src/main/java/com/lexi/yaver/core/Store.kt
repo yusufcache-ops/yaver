@@ -23,6 +23,11 @@ class Prefs(ctx: Context) {
         get() = if (sp.getString("channel", "whatsapp") == "sms") Channel.SMS else Channel.WHATSAPP
         set(v) = sp.edit().putString("channel", if (v == Channel.SMS) "sms" else "whatsapp").apply()
 
+    /** Yaver'in sesi: telefonun sesli okumasındaki Türkçe sesin adı (boşsa varsayılan). */
+    var ttsVoice: String
+        get() = sp.getString("tts_voice", "") ?: ""
+        set(v) = sp.edit().putString("tts_voice", v).apply()
+
     val ready get() = endpoint.isNotBlank() && key.isNotBlank()
 }
 
