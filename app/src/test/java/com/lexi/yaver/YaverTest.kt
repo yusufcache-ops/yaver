@@ -113,4 +113,10 @@ class YaverTest {
         assertEquals(0.4f, Piper.level(FloatArray(100) { 0.1f }, 0, 100), 0.001f)
         assertEquals(1f, Piper.level(FloatArray(100) { 0.9f }, 10, 50), 0.001f)
     }
+
+    @Test fun `metin cümlelere bölünür`() {
+        assertEquals(listOf("Merhaba.", "Saat kaç?", "Üç buçuk!"), Piper.sentences("Merhaba. Saat kaç?  Üç buçuk!"))
+        assertEquals(listOf("Saat 3.5 gibi gel."), Piper.sentences("Saat 3.5 gibi gel."))
+        assertEquals(emptyList<String>(), Piper.sentences("   "))
+    }
 }

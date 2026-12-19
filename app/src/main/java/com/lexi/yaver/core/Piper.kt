@@ -149,6 +149,10 @@ object Piper {
         }
     }
 
+    /** Metni cümlelere böler (nokta, soru, ünlem, üç noktadan sonra). Boş parça döndürmez. */
+    fun sentences(text: String): List<String> =
+        text.split(Regex("(?<=[.!?…])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+
     /** Ses parçasının 0..1 arası yüksekliği (küre bununla atar). */
     fun level(samples: FloatArray, from: Int, count: Int): Float {
         if (count <= 0) return 0f
@@ -159,7 +163,7 @@ object Piper {
 }
 
 /**
- * Piper ile konuşur: cümle cümle üretir, üretirken çalar. [onLevel] çalınan sesin yüksekliğini,
+ * Piper ile konuşur: cümle cümle üretir, her cümleyi üretir üretmez çalar. [onLevel] çalınan sesin yüksekliğini,
  * [onDone] konuşmanın bittiğini ya da kesildiğini ana iş parçacığında bildirir.
  */
 class PiperPlayer(private val ctx: Context, private val onLevel: (Float) -> Unit, private val onDone: () -> Unit) {
@@ -200,7 +204,10 @@ class PiperPlayer(private val ctx: Context, private val onLevel: (Float) -> Unit
         var written = 0L
         try {
             track.play()
-            tts.generateWithCallback(text, 0, 1f) { samples ->
+            // Cümle cümle üretilir: ilk cümle hemen çalmaya başlar, kesilince kalan cümleler üretilmez
+            for (sentence in Piper.sentences(text)) {
+                if (mine != turn) break
+                val samples = tts.generate(sentence, 0, 1f).samples
                 var i = 0
                 while (i < samples.size && mine == turn) {
                     val n = min(frame, samples.size - i)
@@ -211,7 +218,6 @@ class PiperPlayer(private val ctx: Context, private val onLevel: (Float) -> Unit
                     main.post { if (mine == turn) onLevel(level) }
                     i += n
                 }
-                if (mine == turn) 1 else 0
             }
             if (mine == turn) {
                 track.stop() // kalan sesi çalar
