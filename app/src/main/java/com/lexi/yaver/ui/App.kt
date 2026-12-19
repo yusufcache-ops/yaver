@@ -50,6 +50,9 @@ import com.lexi.yaver.core.Brain
 import com.lexi.yaver.core.BrainException
 import com.lexi.yaver.core.Entry
 import com.lexi.yaver.core.History
+import com.lexi.yaver.core.Install
+import com.lexi.yaver.core.Piper
+import com.lexi.yaver.core.PiperPlayer
 import com.lexi.yaver.core.OrbState
 import com.lexi.yaver.core.Prefs
 import com.lexi.yaver.core.Turn
@@ -62,9 +65,9 @@ import java.util.Locale
 /** Tam ekran uygulamanın dışarıya bıraktığı işler ve anlık durumlar. */
 class AppHost(
     val openPanel: () -> Unit,
-    val openAssistantSettings: () -> Unit,
+    val openKeySettings: () -> Unit,
     val requestMic: () -> Unit,
-    val isAssistant: Boolean,
+    val keyOn: Boolean,
     val micGranted: Boolean,
     val entries: List<Entry>,
 )
@@ -112,7 +115,7 @@ private fun HistoryPage(host: AppHost) {
         Column(Modifier.fillMaxWidth().padding(top = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Orb(OrbState.IDLE, 0f, 128.dp, Modifier.quietClick("Yaver'i aç", host.openPanel))
             BasicText("Henüz konuşma yok", style = Y.CardTitle)
-            BasicText("Yan tuşu basılı tut ve konuşmaya başla. Yaptıklarım burada sıralanır.", style = Y.Body.copy(color = Y.Ink2, textAlign = TextAlign.Center))
+            BasicText("Ses kısma tuşuna iki kere bas ve konuşmaya başla. Yaptıklarım burada sıralanır.", style = Y.Body.copy(color = Y.Ink2, textAlign = TextAlign.Center))
         }
         return
     }
@@ -141,10 +144,13 @@ private fun SettingsPage(host: AppHost) {
 
     BasicText("ÇAĞIRMA", style = Y.Label)
     SettingRow(
-        "Yan tuşa basılı tut",
-        if (host.isAssistant) "Yaver dijital asistan olarak seçili" else "Dijital asistan uygulaması olarak Yaver'i seç",
-        if (host.isAssistant) "AÇIK" else "KAPALI", host.isAssistant, host.openAssistantSettings,
+        "Ses kısma tuşuna iki kere bas",
+        if (host.keyOn) "Panel her ekranın üstünde açılır (ekran kapalıyken çalışmaz)" else "Erişilebilirlik ayarlarında Yaver'i aç",
+        if (host.keyOn) "AÇIK" else "KAPALI", host.keyOn, host.openKeySettings,
     )
+
+    BasicText("SES", style = Y.Label)
+    VoiceRows(prefs)
 
     BasicText("BAĞLANTI", style = Y.Label)
     var endpoint by rememberSaveable { mutableStateOf(prefs.endpoint) }
@@ -201,14 +207,16 @@ private fun SettingsPage(host: AppHost) {
 
 @Composable
 private fun PermissionsPage(host: AppHost) {
-    // Şimdilik tek izin var; arama, mesaj, fotoğraf adımlarıyla diğerleri eklenecek
-    val open = if (host.micGranted) 1 else 0
+    // Şimdilik iki izin var; arama, mesaj, fotoğraf adımlarıyla diğerleri eklenecek
+    val open = (if (host.micGranted) 1 else 0) + (if (host.keyOn) 1 else 0)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BasicText("$open / 1", style = Y.Big)
+            BasicText("$open / 2", style = Y.Big)
             BasicText("izin açık", Modifier.padding(bottom = 6.dp), style = Y.Body.copy(color = Y.Ink2))
         }
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (host.micGranted) Y.GoldLine else Y.LineDark))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(2) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < open) Y.GoldLine else Y.LineDark)) }
+        }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).bottomLine().clickable(role = Role.Button, onClick = host.requestMic), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconBox(Icons.Mic, Y.GoldDark, 40)
@@ -217,6 +225,51 @@ private fun PermissionsPage(host: AppHost) {
             BasicText("Seni duymak için", style = Y.Helper)
         }
         BasicText(if (host.micGranted) "AÇIK" else "KAPALI", style = Y.Label.copy(color = if (host.micGranted) Y.GoldDark else Y.Ink2))
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).bottomLine().clickable(role = Role.Button, onClick = host.openKeySettings), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        IconBox(Icons.Alert, Y.GoldDark, 40)
+        Column(Modifier.weight(1f)) {
+            BasicText("Erişilebilirlik", style = Y.Body)
+            BasicText("Ses tuşuyla açmak için", style = Y.Helper)
+        }
+        BasicText(if (host.keyOn) "AÇIK" else "KAPALI", style = Y.Label.copy(color = if (host.keyOn) Y.GoldDark else Y.Ink2))
+    }
+}
+
+/** Ses seçimi: telefonun kendi sesi ya da indirilen Piper Türkçe seslerinden biri. */
+@Composable
+private fun VoiceRows(prefs: Prefs) {
+    val ctx = LocalContext.current
+    var chosen by remember { mutableStateOf(prefs.voice) }
+    val player = remember { PiperPlayer(ctx.applicationContext, {}, {}) }
+    DisposableEffect(Unit) { onDispose { player.stop() } }
+    fun choose(id: String) {
+        prefs.voice = id; chosen = id
+        Piper.voice(id)?.let { player.speak(it, "Merhaba, ben Yaver.") } ?: player.stop()
+    }
+    SettingRow("Telefonun sesi", "Telefonda yüklü Türkçe sesli okuma", if (chosen == Piper.PHONE) "SEÇİLİ" else null, true) { choose(Piper.PHONE) }
+    Piper.voices.forEach { v ->
+        val s = Piper.states[v.id] ?: Install.Missing
+        val sub = when (s) {
+            Install.Missing -> "Piper · indirmek için dokun (67 MB)"
+            is Install.Downloading -> "Piper · indiriliyor %${s.percent}"
+            Install.Unpacking -> "Piper · açılıyor…"
+            Install.Ready -> "Piper · telefonda yüklü"
+            is Install.Failed -> "Piper · indirilemedi: ${s.reason}"
+        }
+        Row(Modifier.fillMaxWidth().bottomLine(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.weight(1f).heightIn(min = 60.dp).clickable(role = Role.Button) {
+                    if (s == Install.Ready) choose(v.id) else Piper.install(ctx, v.id) { choose(v.id) }
+                }.padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                BasicText(v.title, style = Y.Body)
+                BasicText(sub, style = Y.Helper)
+            }
+            if (chosen == v.id && s == Install.Ready) BasicText("SEÇİLİ", style = Y.Label.copy(color = Y.GoldDark))
+            else if (s == Install.Ready) BasicText("SİL", Modifier.clickable(role = Role.Button) { Piper.delete(ctx, v.id) }.padding(vertical = 14.dp, horizontal = 4.dp), style = Y.Label)
+        }
     }
 }
 

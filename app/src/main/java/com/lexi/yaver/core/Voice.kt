@@ -25,6 +25,7 @@ class Voice(
     private val onPartial: (String) -> Unit,
     private val onHeard: (String) -> Unit,
     private val onListenFail: (ListenFail) -> Unit,
+    private val onSpeakLevel: (Float) -> Unit,
     private val onSpeakDone: () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -32,6 +33,8 @@ class Voice(
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: String? = null
+    private val prefs = Prefs(ctx)
+    private val piper = PiperPlayer(ctx, onSpeakLevel) { onSpeakDone() }
 
     companion object {
         /** Mikrofon ses seviyesi (dB, kabaca -2..10) → 0..1. */
@@ -62,7 +65,19 @@ class Voice(
         recognizer?.cancel()
     }
 
+    /** Seçili ses Piper ise ve yüklüyse onunla, değilse telefonun sesiyle konuşur. */
     fun speak(text: String) {
+        val chosen = Piper.voice(prefs.voice)
+        if (chosen != null && piper.speak(chosen, text)) return
+        speakWithPhone(text)
+    }
+
+    /** Seçili Piper sesinin motorunu önceden yükler (ilk cevap beklemesin). Arka planda çağrılır. */
+    fun warmUp() {
+        Piper.voice(prefs.voice)?.let { Piper.engine(ctx, it.id) }
+    }
+
+    private fun speakWithPhone(text: String) {
         val t = tts
         if (t == null) {
             pendingSpeech = text
@@ -73,7 +88,7 @@ class Voice(
                         tts?.language = Locale("tr", "TR")
                         tts?.setOnUtteranceProgressListener(progress)
                     }
-                    pendingSpeech?.let { pendingSpeech = null; speak(it) }
+                    pendingSpeech?.let { pendingSpeech = null; speakWithPhone(it) }
                 }
             }
             return
@@ -83,10 +98,12 @@ class Voice(
 
     fun stopSpeaking() {
         pendingSpeech = null
+        piper.stop()
         tts?.stop()
     }
 
     fun release() {
+        piper.stop()
         recognizer?.destroy(); recognizer = null
         tts?.shutdown(); tts = null; ttsReady = false
     }

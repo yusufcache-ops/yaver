@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Yaver</string>
+    <string name="tus_aciklama">Ses kısma tuşuna iki kere hızlıca basınca Yaver\'i açar. Yalnız tuş basışlarını izler, ekrandaki içeriği okumaz.</string>
 </resources>

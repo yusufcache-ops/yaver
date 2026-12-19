@@ -1,6 +1,8 @@
 package com.lexi.yaver
 
 import com.lexi.yaver.core.Brain
+import com.lexi.yaver.core.DoublePress
+import com.lexi.yaver.core.Piper
 import com.lexi.yaver.core.Entry
 import com.lexi.yaver.core.History
 import com.lexi.yaver.core.ListenFail
@@ -8,9 +10,18 @@ import com.lexi.yaver.core.Turn
 import com.lexi.yaver.core.Voice
 import com.lexi.yaver.update.Updater
 import org.json.JSONObject
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
 import java.util.Calendar
 
 class YaverTest {
@@ -62,5 +73,44 @@ class YaverTest {
         val json = """{"tag_name":"build-7","name":"Yaver 0.1.7","body":"notlar","assets":[{"name":"yaver-7.apk","browser_download_url":"https://x/y.apk","size":10}]}"""
         assertEquals("0.1.7", Updater.parseRelease(json, 6)?.name)
         assertNull(Updater.parseRelease(json, 7))
+    }
+
+    @Test fun `çift basış yalnız 450 ms içindeki ikinci basışta tetiklenir`() {
+        val d = DoublePress()
+        assertFalse(d.press(1000)); assertTrue(d.press(1300))
+        assertFalse(d.press(1500)) // üçüncü basış yeni sayım
+        assertFalse(d.press(2100)) // 600 ms sonra: geç
+        assertTrue(d.press(2400))
+        d.reset(); assertFalse(d.press(2500))
+    }
+
+    @Test fun `arşiv yolları en üst klasör atılarak hedefin içinde kalır`() {
+        val target = File("/tmp/hedef")
+        assertEquals(File(target, "tokens.txt"), Piper.childOf(target, "vits-piper-tr_TR-x-medium/tokens.txt"))
+        assertEquals(File(target, "espeak-ng-data/lang/tr"), Piper.childOf(target, "./x/espeak-ng-data/lang/tr".removePrefix("./")))
+        assertNull(Piper.childOf(target, "vits-piper-tr_TR-x-medium/"))
+        assertNull(Piper.childOf(target, "x/../../etc/passwd"))
+    }
+
+    @Test fun `gerçek tar bz2 arşivi açılır`() {
+        val dir = Files.createTempDirectory("yaver").toFile()
+        val bytes = ByteArrayOutputStream()
+        TarArchiveOutputStream(BZip2CompressorOutputStream(bytes)).use { tar ->
+            for ((name, text) in listOf("model/tokens.txt" to "a 1", "model/espeak-ng-data/tr_dict" to "sözlük")) {
+                val data = text.toByteArray()
+                tar.putArchiveEntry(TarArchiveEntry(name).apply { size = data.size.toLong() })
+                tar.write(data); tar.closeArchiveEntry()
+            }
+        }
+        Piper.unpack(ByteArrayInputStream(bytes.toByteArray()), dir)
+        assertEquals("a 1", File(dir, "tokens.txt").readText())
+        assertEquals("sözlük", File(dir, "espeak-ng-data/tr_dict").readText())
+        dir.deleteRecursively()
+    }
+
+    @Test fun `ses yüksekliği 0 ile 1 arasında`() {
+        assertEquals(0f, Piper.level(FloatArray(100), 0, 100), 0.001f)
+        assertEquals(0.4f, Piper.level(FloatArray(100) { 0.1f }, 0, 100), 0.001f)
+        assertEquals(1f, Piper.level(FloatArray(100) { 0.9f }, 10, 50), 0.001f)
     }
 }

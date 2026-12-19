@@ -121,7 +121,7 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
                 val empty = a.turns.isEmpty() && a.partial.isEmpty() && a.notice == null && a.state == OrbState.IDLE
                 if (empty && typing) Bubble("Buyur, yazabilirsin.", mine = false)
                 if (empty && !typing) {
-                    BasicText("Konuşmak için mikrofona dokun ya da yan tuşu basılı tut.", style = Y.Body.copy(color = Y.Ink2))
+                    BasicText("Konuşmak için mikrofona dokun. Açmak için ses kısma tuşuna iki kere bas.", style = Y.Body.copy(color = Y.Ink2))
                     BasicText("ŞUNLARI SÖYLEYEBİLİRSİN", style = Y.Label)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Suggestions.forEach { s -> Chip(s) { a.send(s) } }
@@ -168,7 +168,7 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 val submit = { if (draft.isNotBlank()) { a.send(draft); draft = "" } }
                 Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Orb(a.state, a.level, 44.dp, Modifier.quietClick("Sesle konuş") { typing = false; a.listen() })
+                    Orb(a.state, a.level, 44.dp, Modifier.quietClick("Sesle konuş") { typing = false; a.listen() }, a.voiceLevel)
                     val box = RoundedCornerShape(16.dp)
                     BasicTextField(
                         draft, { draft = it },
@@ -192,7 +192,7 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
                 val toggle = { if (a.state == OrbState.LISTENING || a.state == OrbState.SPEAKING) a.stop() else a.listen() }
                 Row(Modifier.fillMaxWidth().height(row).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     RoundButton(Icons.Keyboard, "Klavye") { a.stop(); typing = true }
-                    Orb(a.state, a.level, orb, Modifier.graphicsLayer { scaleX = orbIn.value; scaleY = orbIn.value }.quietClick("Dinle", toggle))
+                    Orb(a.state, a.level, orb, Modifier.graphicsLayer { scaleX = orbIn.value; scaleY = orbIn.value }.quietClick("Dinle", toggle), a.voiceLevel)
                     RoundButton(Icons.Mic, "Mikrofon", active = a.state == OrbState.LISTENING, onClick = toggle)
                 }
             }

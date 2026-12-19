@@ -32,8 +32,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Asistan paneli: açık uygulamanın üstünde, ekranın altında açılır.
-             ASSIST filtresi Yaver'i "dijital asistan uygulaması" olarak seçilebilir yapar (yan tuş). -->
+        <!-- Asistan paneli: açık uygulamanın üstünde, ekranın altında açılır. Ses kısma tuşuna iki kere basınca gelir.
+             ASSIST filtresi Yaver'i ayrıca "dijital asistan uygulaması" olarak seçilebilir yapar. -->
         <activity
             android:name=".PanelActivity"
             android:exported="true"
@@ -51,6 +51,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Ses kısma tuşuna iki kere basınca paneli açar (erişilebilirlik izniyle tuş olaylarını görür) -->
+        <service
+            android:name=".core.KeyService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/tus_servisi" />
+        </service>
 
         <!-- Güncelleme kurulumunun sonucu (onay penceresi, başarı, hata) -->
         <receiver android:name=".update.InstallReceiver" android:exported="false" />

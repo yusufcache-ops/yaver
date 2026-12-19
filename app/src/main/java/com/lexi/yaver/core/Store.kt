@@ -18,6 +18,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("key", "") ?: ""
         set(v) = sp.edit().putString("key", v.trim()).apply()
 
+    /** Yaver'in sesi: "telefon" ya da bir Piper sesinin kimliği. */
+    var voice: String
+        get() = sp.getString("voice", Piper.PHONE) ?: Piper.PHONE
+        set(v) = sp.edit().putString("voice", v).apply()
+
     val ready get() = endpoint.isNotBlank() && key.isNotBlank()
 }
 

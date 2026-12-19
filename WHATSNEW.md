@@ -1,3 +1,3 @@
-- İlk sürüm: yan tuşla açılan panel, sesli soru ve sesli cevap
-- Yazarak sorma, konuşma geçmişi
-- Uygulama içinden güncelleme
+- Ses kısma tuşuna iki kere basınca Yaver açılır (Ayarlar > Çağırma'dan erişilebilirlik izni verilir)
+- Yeni sesler: Piper Türkçe (Fahrettin, Fettah, DFKI). Ayarlar > Ses'ten indirilir, internetsiz çalışır
+- Piper sesinde küre Yaver'in sesiyle atar

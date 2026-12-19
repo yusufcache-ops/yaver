@@ -11,6 +11,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Piper sesleri için sherpa-onnx yalnız JitPack'te
+        maven("https://jitpack.io") { content { includeGroup("com.github.k2-fsa") } }
     }
 }
 

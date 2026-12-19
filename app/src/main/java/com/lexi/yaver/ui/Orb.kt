@@ -45,10 +45,10 @@ fun reduceMotion(): Boolean {
 
 /**
  * Yaver küresi (devir notu · kürenin çizimi ve dört hali).
- * [level] dinlerken mikrofonun ses seviyesidir (0..1).
+ * [level] dinlerken mikrofonun, [voice] konuşurken Yaver'in ses seviyesidir (0..1; -1: bilinmiyor).
  */
 @Composable
-fun Orb(state: OrbState, level: Float, size: Dp, modifier: Modifier = Modifier) {
+fun Orb(state: OrbState, level: Float, size: Dp, modifier: Modifier = Modifier, voice: Float = -1f) {
     val still = reduceMotion()
     val label = when (state) {
         OrbState.IDLE -> "bekliyor"; OrbState.LISTENING -> "dinliyor"; OrbState.THINKING -> "düşünüyor"; OrbState.SPEAKING -> "konuşuyor"
@@ -61,6 +61,9 @@ fun Orb(state: OrbState, level: Float, size: Dp, modifier: Modifier = Modifier) 
     val arcs by animateFloatAsState(if (!still && state == OrbState.THINKING) 1f else 0f, t, label = "yaylar")
     // Dinlerken çekirdek sese yay gibi tepki verir (sertlik 300, sönüm 20)
     val heard by animateFloatAsState(if (state == OrbState.LISTENING) level else 0f, spring(dampingRatio = 0.58f, stiffness = 300f), label = "ses")
+
+    // Konuşurken çekirdek Yaver'in sesiyle atar (sertlik 260, sönüm 18)
+    val spoken by animateFloatAsState(if (state == OrbState.SPEAKING && voice >= 0f) voice else 0f, spring(dampingRatio = 0.56f, stiffness = 260f), label = "konuşma sesi")
 
     val zero = rememberUpdatedState(0f)
     val loop = if (still) null else rememberInfiniteTransition(label = "küre")
@@ -78,8 +81,8 @@ fun Orb(state: OrbState, level: Float, size: Dp, modifier: Modifier = Modifier) 
             OrbState.IDLE -> 1f - 0.06f * breath.value
             OrbState.LISTENING -> 1f + 0.30f * heard
             OrbState.THINKING -> 1f
-            // TTS ses genliği vermez: tasarımdaki konuşma atımı (1,12 · 0,98 · 1,16)
-            OrbState.SPEAKING -> 1f + 0.16f * (0.5f + 0.5f * sin(talk.value * 4 * PI).toFloat()) * (0.7f + 0.3f * sin(talk.value * 2 * PI).toFloat())
+            // Telefonun sesi genlik vermez: o zaman tasarımdaki konuşma atımı (1,12 · 0,98 · 1,16)
+            OrbState.SPEAKING -> if (voice >= 0f) 1f + 0.16f * spoken else 1f + 0.16f * (0.5f + 0.5f * sin(talk.value * 4 * PI).toFloat()) * (0.7f + 0.3f * sin(talk.value * 2 * PI).toFloat())
         }
         val r = s * core / 2f * scale
         val alpha = if (state == OrbState.THINKING) pulse.value else 1f

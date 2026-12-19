@@ -27,6 +27,8 @@ class Assistant(ctx: Context) {
 
     var state by mutableStateOf(OrbState.IDLE); private set
     var level by mutableFloatStateOf(0f); private set
+    /** Yaver konuşurken sesin yüksekliği (0..1); bilinmiyorsa -1 (telefonun sesi). */
+    var voiceLevel by mutableFloatStateOf(-1f); private set
     var partial by mutableStateOf(""); private set
     var notice by mutableStateOf<Notice?>(null); private set
     var detail by mutableStateOf(""); private set
@@ -47,8 +49,11 @@ class Assistant(ctx: Context) {
                 ListenFail.OTHER -> Notice.NOT_UNDERSTOOD
             }
         },
-        onSpeakDone = { if (state == OrbState.SPEAKING) state = OrbState.IDLE },
+        onSpeakLevel = { voiceLevel = it },
+        onSpeakDone = { voiceLevel = -1f; if (state == OrbState.SPEAKING) state = OrbState.IDLE },
     )
+
+    init { Thread { voice.warmUp() }.start() }
 
     val micGranted get() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 

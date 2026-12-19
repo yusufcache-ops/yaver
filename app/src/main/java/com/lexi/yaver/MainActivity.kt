@@ -1,7 +1,6 @@
 package com.lexi.yaver
 
 import android.Manifest
-import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -18,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lexi.yaver.core.Entry
 import com.lexi.yaver.core.History
+import com.lexi.yaver.core.KeyService
+import com.lexi.yaver.core.Piper
 import com.lexi.yaver.ui.AppHost
 import com.lexi.yaver.ui.AppScreen
 
@@ -26,7 +27,7 @@ class MainActivity : ComponentActivity() {
     companion object { const val EXTRA_TAB = "tab" }
 
     private var entries by mutableStateOf(emptyList<Entry>())
-    private var isAssistant by mutableStateOf(false)
+    private var keyOn by mutableStateOf(false)
     private var micGranted by mutableStateOf(false)
     private var startTab by mutableIntStateOf(0)
 
@@ -41,9 +42,9 @@ class MainActivity : ComponentActivity() {
             AppScreen(
                 AppHost(
                     openPanel = { startActivity(Intent(this, PanelActivity::class.java)) },
-                    openAssistantSettings = ::openAssistantSettings,
+                    openKeySettings = ::openKeySettings,
                     requestMic = ::requestMic,
-                    isAssistant = isAssistant, micGranted = micGranted, entries = entries,
+                    keyOn = keyOn, micGranted = micGranted, entries = entries,
                 ),
                 startTab,
             )
@@ -63,12 +64,13 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         entries = History.load(this)
         micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        isAssistant = runCatching { getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT) }.getOrDefault(false)
+        keyOn = KeyService.enabled(this)
+        Piper.refresh(this)
     }
 
-    /** Sistem ayarlarında "dijital asistan uygulaması" seçimini açar (yan tuş buna bağlıdır). */
-    private fun openAssistantSettings() {
-        val tries = listOf(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+    /** Sistem ayarlarında erişilebilirlik sayfasını açar: ses tuşuyla açma oradan "Yaver" açılarak verilir. */
+    private fun openKeySettings() {
+        val tries = listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
         for (i in tries) if (runCatching { startActivity(i) }.isSuccess) return
     }
 
