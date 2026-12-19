@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tek renk ikon (temalı ikonlar) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M54,54m-24.6,0a24.6,24.6 0,1 1,49.2 0a24.6,24.6 0,1 1,-49.2 0"
+        android:strokeColor="#FF454B55" android:strokeWidth="1" />
+    <path android:pathData="M54,54m-15.1,0a15.1,15.1 0,1 1,30.2 0a15.1,15.1 0,1 1,-30.2 0"
+        android:fillColor="#FF454B55" />
+</vector>

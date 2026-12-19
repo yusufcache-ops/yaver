@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- İkon: altın küre, iki ince halka, dört yön çizgisi (simetrik) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- yön çizgileri -->
+    <path android:pathData="M54,23v4.5M54,80.5v4.5M23,54h4.5M80.5,54h4.5"
+        android:strokeColor="#FF8A5A00" android:strokeWidth="0.6" android:strokeLineCap="round" />
+    <!-- halkalar -->
+    <path android:pathData="M54,54m-24.6,0a24.6,24.6 0,1 1,49.2 0a24.6,24.6 0,1 1,-49.2 0"
+        android:strokeColor="#738A5A00" android:strokeWidth="0.5" />
+    <path android:pathData="M54,54m-17.9,0a17.9,17.9 0,1 1,35.8 0a17.9,17.9 0,1 1,-35.8 0"
+        android:strokeColor="#388A5A00" android:strokeWidth="0.5" />
+    <!-- parıltı -->
+    <path android:pathData="M54,54m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="22">
+                <item android:offset="0" android:color="#99F2A91E" />
+                <item android:offset="0.68" android:color="#59F2A91E" />
+                <item android:offset="1" android:color="#00F2A91E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- çekirdek -->
+    <path android:pathData="M54,54m-15.1,0a15.1,15.1 0,1 1,30.2 0a15.1,15.1 0,1 1,-30.2 0"
+        android:strokeColor="#66B87400" android:strokeWidth="0.5">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="50.4" android:centerY="48" android:gradientRadius="28.2">
+                <item android:offset="0" android:color="#FFFFF7DC" />
+                <item android:offset="0.30" android:color="#FFFFD466" />
+                <item android:offset="0.64" android:color="#FFF2A91E" />
+                <item android:offset="1" android:color="#FFB87400" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

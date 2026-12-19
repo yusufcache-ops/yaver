@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Seni duymak için -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Güncellemeyi uygulama içinden kurmak için -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Android 11+: konuşma tanıma ve sesli okuma servislerini görebilmek için -->
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Yaver">
+
+        <!-- Tam ekran uygulama: geçmiş, ayarlar, izinler -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Asistan paneli: açık uygulamanın üstünde, ekranın altında açılır.
+             ASSIST filtresi Yaver'i "dijital asistan uygulaması" olarak seçilebilir yapar (yan tuş). -->
+        <activity
+            android:name=".PanelActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Yaver.Panel"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.lexi.yaver.panel"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Güncelleme kurulumunun sonucu (onay penceresi, başarı, hata) -->
+        <receiver android:name=".update.InstallReceiver" android:exported="false" />
+    </application>
+</manifest>

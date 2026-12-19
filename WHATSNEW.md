@@ -1,0 +1,3 @@
+- İlk sürüm: yan tuşla açılan panel, sesli soru ve sesli cevap
+- Yazarak sorma, konuşma geçmişi
+- Uygulama içinden güncelleme
