@@ -165,6 +165,16 @@ private fun SettingsPage(host: AppHost) {
         prefs.channel = channel
     }
 
+    var learned by remember { mutableStateOf(prefs.aliases) }
+    if (learned.isNotEmpty()) {
+        BasicText("ÖĞRENDİKLERİM", style = Y.Label)
+        Column {
+            learned.forEach { (alias, c) ->
+                SettingRow("$alias → ${c.name}", "Unutması için dokun", null, false) { learned = learned - alias; prefs.aliases = learned }
+            }
+        }
+    }
+
     BasicText("BAĞLANTI", style = Y.Label)
     var endpoint by rememberSaveable { mutableStateOf(prefs.endpoint) }
     var key by rememberSaveable { mutableStateOf(prefs.key) }

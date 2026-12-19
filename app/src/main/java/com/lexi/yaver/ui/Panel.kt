@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lexi.yaver.core.Assistant
 import com.lexi.yaver.core.Card
-import com.lexi.yaver.core.Phone
 import com.lexi.yaver.core.Notice
 import com.lexi.yaver.core.OrbState
 
@@ -84,7 +83,7 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
     LaunchedEffect(Unit) { slide.animateTo(1f, tween(360, easing = Y.Ease)) }
     LaunchedEffect(Unit) { orbIn.animateTo(1f, tween(360, delayMillis = 120, easing = Y.Ease)) }
 
-    val card = a.card != null || (a.notice != null && a.notice != Notice.NOT_UNDERSTOOD)
+    val card = a.card is Card.Choose || a.card is Card.Permission || (a.notice != null && a.notice != Notice.NOT_UNDERSTOOD)
     val tall = a.turns.size > 2 || (card && a.turns.isNotEmpty())
     val max = if (a.card is Card.Choose) 640 else 540
     val screen = LocalConfiguration.current.screenHeightDp
@@ -137,11 +136,7 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
                 if (a.partial.isNotEmpty()) Bubble(a.partial, mine = true, alpha = 0.7f)
                 if (a.state == OrbState.THINKING) Bubble("Bakıyorum…", mine = false)
                 when (val c = a.card) {
-                    is Card.Confirm -> {
-                        val first = c.contact.name.substringBefore(' ')
-                        if (c.text == null) ConfirmCard("ONAY · ARAMA", "${Phone.accusative(first)} arıyorum", c.contact.name, c.contact.kind, null, "Ara", a::cancel, a::confirm)
-                        else ConfirmCard("ONAY · ${c.channel?.title.orEmpty().uppercase()}", "${Phone.dative(first)} şunu gönderiyorum", c.contact.name, c.channel?.title.orEmpty(), c.text, "Gönder", a::cancel, a::confirm)
-                    }
+                    is Card.Confirm, is Card.Learn -> {} // yalnız sesle sorulur
                     is Card.Choose -> ChooseCard("Hangi ${c.query}?", c.options.map { o -> Triple(o.name, o.kind) { a.choose(o) } }, a::cancel)
                     is Card.Permission -> NoticeCard(
                         Icons.Alert, "İZİN GEREKLİ", c.title, c.body, false,
@@ -183,7 +178,7 @@ fun PanelScreen(a: Assistant, actions: PanelActions) {
                 // Yazarak: küçük küre (sese döner), yazı kutusu, altın gönder düğmesi
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
-                val submit = { if (draft.isNotBlank()) { a.send(draft); draft = "" } }
+                val submit = { if (draft.isNotBlank()) { a.input(draft); draft = "" } }
                 Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Orb(a.state, a.level, 44.dp, Modifier.quietClick("Sesle konuş") { typing = false; a.listen() }, a.voiceLevel)
                     val box = RoundedCornerShape(16.dp)

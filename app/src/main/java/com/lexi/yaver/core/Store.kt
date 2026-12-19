@@ -28,6 +28,18 @@ class Prefs(ctx: Context) {
         get() = sp.getString("tts_voice", "") ?: ""
         set(v) = sp.edit().putString("tts_voice", v).apply()
 
+    /** Öğrenilen lakaplar: sadeleştirilmiş söz ("kardesim") → rehberdeki kişi. Yalnız telefonda durur. */
+    var aliases: Map<String, Contact>
+        get() = runCatching {
+            val o = JSONObject(sp.getString("aliases", "{}") ?: "{}")
+            o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { Contact(it.getString("name"), it.getString("number"), it.optString("kind", "Telefon")) } }
+        }.getOrDefault(emptyMap())
+        set(v) {
+            val o = JSONObject()
+            v.forEach { (k, c) -> o.put(k, JSONObject().put("name", c.name).put("number", c.number).put("kind", c.kind)) }
+            sp.edit().putString("aliases", o.toString()).apply()
+        }
+
     val ready get() = endpoint.isNotBlank() && key.isNotBlank()
 }
 

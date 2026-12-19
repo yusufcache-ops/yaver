@@ -1,3 +1,3 @@
-- Ses: Piper kaldırıldı. Yaver artık Bara'daki gibi telefonun kendi Türkçe sesiyle konuşur; Ayarlar > Ses'ten oklarla ses değiştirilir
-- Uygulama küçüldü (23 MB → 2 MB), indirilen ses dosyaları telefondan silinir
-- Arama, SMS, WhatsApp ve uygulama açma önceki sürümdeki gibi çalışır
+- Onay artık yalnız sesle: Yaver sorar, "evet" ya da "vazgeç" dersin; onay kartı ve düğmeler kalktı
+- WhatsApp mesajında Yaver gönderdikten sonra kendiliğinden önceki ekrana döner ve "Mesajı gönderdim" der
+- "Kardeşime mesaj gönder" gibi isteklerde kimi kastettiğini bir kez sorar ve hatırlar (Ayarlar > Öğrendiklerim'den unutturulur)

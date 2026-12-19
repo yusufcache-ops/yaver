@@ -19,10 +19,12 @@ enum class Notice { NOT_UNDERSTOOD, NO_INTERNET, MIC_PERMISSION, NO_RECOGNIZER, 
 
 /** Panelde açık duran iş kartı. */
 sealed class Card {
-    /** Onay: "Ahmet'i arıyorum" ya da "Ahmet'e şunu gönderiyorum". [text] null ise arama. */
+    /** Sesli onay bekleyen iş (ekranda kart olarak gösterilmez): [text] null ise arama, değilse mesaj. */
     data class Confirm(val contact: Contact, val text: String?, val channel: Channel?) : Card()
     /** Aynı isimde birden çok kişi: hangisi? */
     data class Choose(val query: String, val options: List<Contact>) : Card()
+    /** "Kardeşim" gibi rehberde bulunamayan söz: kimin kastedildiği soruldu, cevap bekleniyor (kart gösterilmez). */
+    data class Learn(val alias: String) : Card()
     /** Eksik izin: verilince iş kaldığı yerden sürer. */
     data class Permission(val permission: String, val title: String, val body: String) : Card()
 }
@@ -37,6 +39,7 @@ class Assistant(ctx: Context) {
     private var afterSpeech: (() -> Unit)? = null
     private var afterChoice: ((Contact) -> Unit)? = null
     private var afterPermission: (() -> Unit)? = null
+    private var asked = 0 // onay sorusu kaç kez soruldu
 
     var state by mutableStateOf(OrbState.IDLE); private set
     var level by mutableFloatStateOf(0f); private set
@@ -55,8 +58,11 @@ class Assistant(ctx: Context) {
         onHeard = { partial = ""; level = 0f; heard(it) },
         onListenFail = { fail ->
             partial = ""; level = 0f; state = OrbState.IDLE
-            // Kart açıkken sessizlik hata değildir: kart düğmeleriyle devam edilir
-            if (card == null || fail != ListenFail.NOTHING_HEARD) notice = when (fail) {
+            if (card is Card.Learn && fail == ListenFail.NOTHING_HEARD) cancel()
+            else if (card is Card.Confirm && fail == ListenFail.NOTHING_HEARD) {
+                // Onay duyulmadı: bir kez daha sorulur, yine duyulmazsa iş yapılmaz
+                if (asked < 2) { asked++; say("Duyamadım. Onaylıyor musun?") { if (card is Card.Confirm) listen() } } else cancel()
+            } else if (card == null || fail != ListenFail.NOTHING_HEARD) notice = when (fail) {
                 ListenFail.NOTHING_HEARD -> Notice.NOT_UNDERSTOOD
                 ListenFail.INTERNET -> Notice.NO_INTERNET
                 ListenFail.PERMISSION -> Notice.MIC_PERMISSION
@@ -104,13 +110,20 @@ class Assistant(ctx: Context) {
         voice.speak(text)
     }
 
-    /** Duyulan söz: açık bir kart varsa önce ona cevap sayılır ("evet", "vazgeç", "ikinci"). */
+    /** Yazılan söz de söylenmiş gibi işlenir (onaya "evet" yazılabilir). */
+    fun input(text: String) { if (text.isNotBlank()) heard(text.trim()) }
+
+    /** Duyulan söz: bekleyen bir onay ya da seçim varsa önce ona cevap sayılır ("evet", "vazgeç", "ikinci"). */
     private fun heard(text: String) {
         when (val c = card) {
             is Card.Confirm -> when (Phone.yesNo(text)) {
                 true -> { turns.add(Turn("user", text)); confirm() }
                 false -> { turns.add(Turn("user", text)); cancel() }
                 null -> { card = null; send(text) }
+            }
+            is Card.Learn -> {
+                turns.add(Turn("user", text))
+                if (Phone.yesNo(text) == false) cancel() else learn(c.alias, text)
             }
             is Card.Choose -> {
                 val i = Phone.ordinal(text) ?: Phone.match(c.options, text).singleOrNull()?.let { c.options.indexOf(it) }
@@ -195,22 +208,46 @@ class Assistant(ctx: Context) {
     private fun person(who: String, then: (Contact) -> Unit) {
         if (Phone.isNumber(who)) { then(Contact(who, who, "Numara")); return }
         need(Manifest.permission.READ_CONTACTS, "Rehber izni kapalı", "${Phone.accusative(who)} bulabilmem için rehbere erişmem gerekiyor.") {
-            val hits = Phone.match(Phone.contacts(app), who)
+            val all = Phone.contacts(app)
+            // Önce öğrenilmiş lakap ("kardeşim"): kişinin güncel numarası rehberden alınır
+            val known = Phone.alias(prefs.aliases, who)
+            if (known != null) { then(all.firstOrNull { it.name == known.name && it.kind == known.kind } ?: all.firstOrNull { it.name == known.name } ?: known); return@need }
+            val hits = Phone.match(all, who)
             when (hits.size) {
-                0 -> say("Rehberde $who adında birini bulamadım.")
-                1 -> then(hits[0])
-                else -> {
+                0 -> {
+                    // Rehberde yok: kimi kastettiğini bir kez sorar, cevabı hatırlar
                     afterChoice = then
-                    card = Card.Choose(who, hits.take(5))
-                    say("Birden fazla $who var. Hangisi?") { if (card is Card.Choose) listen() }
+                    card = Card.Learn(who)
+                    say("Rehberde $who diye biri yok. Rehberde hangi adla kayıtlı?") { if (card is Card.Learn) listen() }
                 }
+                1 -> then(hits[0])
+                else -> pick(who, hits, then)
             }
         }
     }
 
-    /** Onay kartını açar ve onayı sesle de sorar. */
+    private fun pick(who: String, hits: List<Contact>, then: (Contact) -> Unit) {
+        afterChoice = then
+        card = Card.Choose(who, hits.take(5))
+        say("Birden fazla $who var. Hangisi?") { if (card is Card.Choose) listen() }
+    }
+
+    /** "Kardeşim kim?" sorusuna verilen ad: rehberde bulunursa lakap olarak kaydedilir ve iş sürer. */
+    private fun learn(alias: String, name: String) {
+        val then = afterChoice ?: return cancel()
+        val hits = Phone.match(Phone.contacts(app), name)
+        val remember = { c: Contact -> prefs.aliases = prefs.aliases + (Phone.fold(alias) to c); then(c) }
+        when (hits.size) {
+            0 -> { card = null; afterChoice = null; say("Rehberde $name adında birini de bulamadım.") }
+            1 -> { card = null; afterChoice = null; remember(hits[0]) }
+            else -> pick(name, hits, remember)
+        }
+    }
+
+    /** Onayı sesle sorar ve cevabı dinler; kart ya da düğme yoktur. */
     private fun ask(c: Card.Confirm) {
         card = c
+        asked = 1
         val first = c.contact.name.substringBefore(' ')
         val line = if (c.text == null) "${Phone.accusative(first)} arıyorum, onaylıyor musun?" else "${Phone.dative(first)} şunu gönderiyorum: ${c.text} Onaylıyor musun?"
         say(line) { if (card is Card.Confirm) listen() }
@@ -224,7 +261,7 @@ class Assistant(ctx: Context) {
         next(contact)
     }
 
-    /** Onay verildi (düğme ya da "evet"): işi yapar. */
+    /** Onay verildi ("evet"): işi yapar. */
     fun confirm() {
         val c = card as? Card.Confirm ?: return
         stop()
@@ -243,7 +280,7 @@ class Assistant(ctx: Context) {
             Phone.whatsappNumber(c.contact.number) == null -> say("$name için numarayı WhatsApp'a uygun bulamadım.")
             else -> {
                 log("WhatsApp · ${Phone.dative(name)} mesaj")
-                say(if (KeyService.enabled(app)) "WhatsApp'tan gönderiyorum." else "WhatsApp'ı açıyorum, Gönder'e sen bas.") {
+                say(if (KeyService.enabled(app)) "Gönderiyorum." else "WhatsApp'ı açıyorum, Gönder'e sen bas.") {
                     if (!Phone.whatsapp(app, c.contact.number, c.text)) say("WhatsApp'ı açamadım.")
                 }
             }
@@ -255,7 +292,7 @@ class Assistant(ctx: Context) {
         val had = card
         stop()
         card = null; afterChoice = null; afterPermission = null
-        if (had is Card.Confirm || had is Card.Choose) say("Vazgeçtim.")
+        if (had is Card.Confirm || had is Card.Choose || had is Card.Learn) say("Vazgeçtim.")
     }
 
     /** İzin penceresinin sonucu: verildiyse iş kaldığı yerden sürer. */

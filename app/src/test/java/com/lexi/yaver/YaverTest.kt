@@ -150,4 +150,13 @@ class YaverTest {
         assertEquals(0, Voice.chosenIndex(twelve.take(3), ""))
         assertEquals(-1, Voice.chosenIndex(emptyList(), ""))
     }
+
+    @Test fun `öğrenilen lakap yakın yazımlarla da bulunur`() {
+        val known = mapOf("kardesim" to book[2], "patron" to book[3])
+        assertEquals("Ahmet Kaya", Phone.alias(known, "Kardeşim")?.name)
+        assertEquals("Ahmet Kaya", Phone.alias(known, "kardeş")?.name)
+        assertEquals("Ayşe Öztürk", Phone.alias(known, "Patronum")?.name)
+        assertNull(Phone.alias(known, "kar"))
+        assertNull(Phone.alias(known, "Annem"))
+    }
 }

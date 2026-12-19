@@ -48,6 +48,17 @@ object Phone {
             .sortedBy { it.name }
     }
 
+    /**
+     * Öğrenilmiş lakaplarda ("kardeşim", "patron") [who] için kayıtlı olanı bulur.
+     * "kardeş" ile "kardeşim" aynı sayılır: biri diğerinin başıysa ve aradaki fark en çok iki harfse.
+     */
+    fun alias(known: Map<String, Contact>, who: String): Contact? {
+        val q = fold(who)
+        if (q.isEmpty()) return null
+        known[q]?.let { return it }
+        return known.entries.firstOrNull { (k, _) -> (k.startsWith(q) || q.startsWith(k)) && kotlin.math.abs(k.length - q.length) <= 2 }?.value
+    }
+
     /** Baş harfler: "Ahmet Yılmaz" → "AY". */
     fun initials(name: String) = name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
 

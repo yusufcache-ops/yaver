@@ -165,30 +165,6 @@ private fun Avatar(name: String, size: Int) {
     }
 }
 
-/** Onay kartı (Claude Design · Onay kartı): kim, hangi yoldan, mesajsa metni; Vazgeç ve Gönder/Ara. */
-@Composable
-fun ConfirmCard(label: String, title: String, name: String, sub: String, quote: String?, primary: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
-    CardShell {
-        BasicText(label, style = Y.Label.copy(color = Y.GoldDark))
-        BasicText(title, style = Y.CardTitle)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(name, 44)
-            Column {
-                BasicText(name, style = Y.Body.copy(fontWeight = FontWeight.Medium))
-                BasicText(sub, style = Y.Helper)
-            }
-        }
-        if (quote != null) {
-            val box = RoundedCornerShape(14.dp)
-            BasicText(quote, Modifier.fillMaxWidth().clip(box).background(Y.Surface).border(1.dp, Y.Line, box).padding(horizontal = 14.dp, vertical = 12.dp), style = Y.Body)
-        }
-        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton("Vazgeç", false, onCancel)
-            ActionButton(primary, true, onConfirm)
-        }
-    }
-}
-
 /** Kişi seçme kartı (Claude Design · Kişi seçme kartı): numaralı satırlar, dokunarak ya da "birinci" diyerek seçilir. */
 @Composable
 fun ChooseCard(title: String, options: List<Triple<String, String, () -> Unit>>, onCancel: () -> Unit) {
